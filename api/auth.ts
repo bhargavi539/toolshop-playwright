@@ -18,9 +18,9 @@ export async function createUser(request:APIRequestContext){
                 first_name: "qa",
                 last_name: "detective",
                 address: {
-                street: "Street 1",
+                street: "Højgaardgade",
                 house_number: "12",
-                city: "Viby",
+                city: "Lundby",
                 state: "AJ",
                 country: "Denmark",
                 postal_code: "1234"

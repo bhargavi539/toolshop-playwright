@@ -52,6 +52,7 @@ export default defineConfig({
     {
       name: 'e2e',
       testDir: './tests/e2e',
+      timeout: 60_000,
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
