@@ -3,13 +3,18 @@ import { SearchPage } from "../../pages/SearchPage";
 import { ProductPage } from "../../pages/ProductPage";
 import { CartPage } from "../../pages/CartPage";
 import { BillingPage } from "../../pages/BillingPage";
-import { time } from "console";
+import { PaymentPage } from "../../pages/PaymentPage";
+import { bankTransfer } from "../../api/testData";
 
 const searchTerm = "Hammer";
 const toastMessage = "Product added to shopping cart.";
 const loggedInText = "you are already logged in";
 const country = "Denmark";
 const state = "Capital Region";
+
+const paymethod = "bank-transfer";
+const paymentSuccessText = 'Payment was successful';
+const orderConfirmationText = /Thanks for your order! Your invoice number is INV-\d+/;
 
 
 
@@ -47,18 +52,49 @@ test.describe("Checkout flow",()=>{
         //assert that the billing address heading is displayed
         await expect(billingPage.billingAddress).toBeVisible();
 
-        //Select country= 'Denmark' from dropdown
+        //start listening for the country lookup, before the country is selected
+        const dkLookup = loggedInPage.waitForResponse(response =>
+            response.url().includes('/postcode-lookup') && response.url().includes('country=DK') && response.ok());
+
         await billingPage.selectCountry(country);
+        const address = await (await dkLookup).json();
+        await expect(billingPage.lookupSpinner).toBeHidden();
 
-        //wait until the lookup spinner disappears
-        const spinner = loggedInPage.getByText('Looking up your address');
-        await expect(spinner).toBeHidden();
+        //The form must show the address from the dkLookup or the server rejects the invoice
+        await expect(billingPage.streetField).toHaveValue(address.street);
+        await expect(billingPage.cityField).toHaveValue(address.city);
         
-        //assert that state field does not have empty value
-        await expect(billingPage.stateField).not.toHaveValue('');
-
-        //assert that proceed to checkout button is enabled
+        // the lookup returns an empty state and the field is required
+        await billingPage.fillState(state);
+        await expect(billingPage.stateField).toHaveValue(state);
         await expect(billingPage.proceedToCheckout).toBeEnabled();
+        await billingPage.clickProceedToCheckout();
+
+
+        const paymentPage = new PaymentPage(loggedInPage);
+
+        //assert that payment page heading is displayed
+        await expect(paymentPage.paymentTitle).toBeVisible();
+
+        await paymentPage.selectPaymentMethod(paymethod);
+         
+        //assert that selected payment methos is visible
+        await expect(paymentPage.paymentMethodSelect).toHaveValue(paymethod);
+
+        await paymentPage.fillBankTransfer(bankTransfer);
+        await paymentPage.checkPayment();
+
+        //assert that payment success message is displayed
+        await expect(paymentPage.paymentSuccessMessage).toHaveText(paymentSuccessText);
+
+        await paymentPage.clickConfirm();
+
+        //assert that order confirmation message is displayed
+        await expect(paymentPage.orderConfirmationMessage).toHaveText(orderConfirmationText);
+        
+
+
+
 
 
 
